@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта Таганрога - Орден Пустоты</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        /* Стилизация скроллбара для Webkit браузеров (Chrome, Safari, Edge) */
+        ::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #0a0a0f;
+            border-radius: 6px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #6a4a9a;
+            border-radius: 6px;
+            border: 2px solid #0a0a0f;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7a5aaa;
+        }
+        
+        /* Стилизация скроллбара для Firefox */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #6a4a9a #0a0a0f;
+        }
+        
+        body {
+            font-family: 'Cinzel', 'Times New Roman', serif;
+            background: #0a0a0f url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%230a0a0f"/><path d="M0,0 L100,100 M100,0 L0,100" stroke="%23151a1f" stroke-width="1"/></svg>');
+            color: #c0c0d0;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        
+        .sidebar {
+            width: 320px;
+            background: rgba(5, 5, 10, 0.95);
+            border-right: 2px solid #2a1a3a;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 5px 0 15px rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        
+        .sidebar-right {
+            width: 320px;
+            background: rgba(5, 5, 10, 0.95);
+            border-left: 2px solid #2a1a3a;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            min-width: 600px;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #2a1a3a;
+            position: relative;
+        }
+        
+        h1 {
+            font-size: 24px;
+            color: #6a4a9a;
+            text-shadow: 0 0 10px rgba(106, 74, 154, 0.7);
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            color: #5a5a7a;
+        }
+        
+        .controls {
+            margin-bottom: 20px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-title {
+            font-size: 16px;
+            color: #6a4a9a;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .control-title i {
+            margin-right: 8px;
+        }
+        
+        .btn {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: linear-gradient(to bottom, #1a1525, #0f0a1a);
+            border: 1px solid #3a2a4a;
+            color: #a0a0c0;
+            font-family: 'Cinzel', serif;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn:hover {
+            background: linear-gradient(to bottom, #2a2535, #1f1a2a);
+            border-color: #5a4a6a;
+            color: #c0c0e0;
+        }
+        
+        .btn.active {
+            background: linear-gradient(to bottom, #2a1a4a, #1a0a3a);
+            border-color: #6a5a8a;
+            color: #b090e0;
+            box-shadow: 0 0 10px rgba(106, 74, 154, 0.5);
+        }
+        
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(80, 200, 120, 0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::after {
+            left: 100%;
+        }
+        
+        .btn-icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: brightness(0.8);
+        }
+        
+        .info-panel {
+            flex: 1;
+            background: rgba(10, 10, 15, 0.9);
+            border: 1px solid #2a1a3a;
+            padding: 15px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .info-title {
+            font-size: 18px;
+            color: #6a4a9a;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #2a1a3a;
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .info-content {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .info-content img {
+            max-width: 100%;
+            margin: 10px 0;
+            border: 1px solid #3a2a4a;
+        }
+        
+        .legend {
+            margin-top: 20px;
+            font-size: 12px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            border: 1px solid #3a2a4a;
+        }
+        
+        .faction-icon {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            background: #2a1a3a;
+            border-radius: 50%;
+            margin-right: 8px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 12px;
+        }
+        
+        .search-box {
+            margin-bottom: 15px;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 8px;
+            background: rgba(15, 15, 20, 0.8);
+            border: 1px solid #3a2a4a;
+            color: #a0a0c0;
+            font-family: 'Cinzel', serif;
+        }
+        
+        /* Стилизация карты Leaflet */
+        .leaflet-container {
+            background: #0a0a0f;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            background: rgba(15, 15, 20, 0.95);
+            color: #c0c0d0;
+            border: 1px solid #3a2a4a;
+            border-radius: 0;
+        }
+        
+        .leaflet-popup-tip {
+            background: rgba(15, 15, 20, 0.95);
+            border: 1px solid #3a2a4a;
+        }
+        
+        .custom-marker {
+            background: rgba(80, 60, 140, 0.7);
+            border: 2px solid #6a4a9a;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            box-shadow: 0 0 10px rgba(106, 74, 154, 0.7);
+        }
+        
+        .custom-marker:hover {
+            background: rgba(100, 80, 160, 0.9);
+            transform: scale(1.2);
+        }
+        
+        .fog-of-war {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(10, 10, 15, 0.9) 70%);
+            pointer-events: none;
+            z-index: 500;
+        }
+        
+        .logo {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .logo-text {
+            font-size: 28px;
+            font-weight: bold;
+            color: #6a4a9a;
+            text-shadow: 0 0 15px rgba(106, 74, 154, 0.7);
+            letter-spacing: 2px;
+        }
+        
+        .magic-bars {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(10, 10, 15, 0.7);
+            border: 1px solid #2a1a3a;
+        }
+        
+        .magic-bar {
+            margin-bottom: 15px;
+        }
+        
+        .magic-bar-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #8a8aaa;
+        }
+        
+        .magic-bar-container {
+            height: 10px;
+            background: #1a1a2a;
+            border: 1px solid #2a1a3a;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .magic-bar-fill {
+            height: 100%;
+            transition: width 0.5s;
+        }
+        
+        .primordial-magic {
+            background: linear-gradient(to right, #4a2a6a, #6a4a9a);
+            box-shadow: 0 0 5px rgba(106, 74, 154, 0.5);
+        }
+        
+        .void-energy {
+            background: linear-gradient(to right, #2a6a4a, #4a8a6a);
+            box-shadow: 0 0 5px rgba(74, 138, 106, 0.5);
+        }
+        
+        .magic-bar-value {
+            position: absolute;
+            right: 5px;
+            top: 0;
+            font-size: 9px;
+            line-height: 10px;
+            color: #c0c0d0;
+        }
+        
+        .action-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        
+        .action-btn {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(to bottom, #1a1525, #0f0a1a);
+            border: 1px solid #3a2a4a;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: #a0a0c0;
+            font-size: 10px;
+            text-align: center;
+        }
+        
+        .action-btn:hover {
+            background: linear-gradient(to bottom, #2a2535, #1f1a2a);
+            border-color: #5a4a6a;
+            color: #c0c0e0;
+            transform: translateY(-2px);
+        }
+        
+        .action-icon {
+            width: 30px;
+            height: 30px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin-bottom: 5px;
+            filter: brightness(0.8);
+        }
+        
+        .info-btn {
+            background: rgba(106, 74, 154, 0.3);
+            border: 1px solid #6a4a9a;
+            color: #b090e0;
+            padding: 5px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.3s;
+        }
+        
+        .info-btn:hover {
+            background: rgba(106, 74, 154, 0.5);
+            box-shadow: 0 0 5px rgba(106, 74, 154, 0.7);
+        }
+        
+        /* Страница информации об Ордене Пустоты */
+        .order-page {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 10, 0.95);
+            z-index: 2000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .order-content {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(10, 10, 15, 0.9);
+            border: 2px solid #2a1a3a;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+        }
+        
+        .order-header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #2a1a3a;
+            padding-bottom: 15px;
+        }
+        
+        .order-title {
+            font-size: 32px;
+            color: #6a4a9a;
+            text-shadow: 0 0 10px rgba(106, 74, 154, 0.7);
+            margin-bottom: 10px;
+        }
+        
+        .master-info {
+            display: flex;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+        
+        .master-photo {
+            width: 200px;
+            height: 200px;
+            border: 2px solid #6a4a9a;
+            margin-right: 20px;
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .master-details {
+            flex: 1;
+        }
+        
+        .master-name {
+            font-size: 24px;
+            color: #b090e0;
+            margin-bottom: 10px;
+        }
+        
+        .order-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(15, 15, 20, 0.7);
+            border: 1px solid #2a1a3a;
+        }
+        
+        .section-title {
+            font-size: 20px;
+            color: #6a4a9a;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #2a1a3a;
+            padding-bottom: 5px;
+        }
+        
+        .order-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        .order-btn {
+            padding: 10px 15px;
+            background: linear-gradient(to bottom, #2a1a4a, #1a0a3a);
+            border: 1px solid #6a4a9a;
+            color: #b090e0;
+            font-family: 'Cinzel', serif;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            flex: 1;
+            margin: 0 5px;
+        }
+        
+        .order-btn:hover {
+            background: linear-gradient(to bottom, #3a2a5a, #2a1a4a);
+            box-shadow: 0 0 10px rgba(106, 74, 154, 0.5);
+        }
+        
+        .back-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            background: rgba(106, 74, 154, 0.3);
+            border: 1px solid #6a4a9a;
+            color: #b090e0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .back-btn:hover {
+            background: rgba(106, 74, 154, 0.5);
+            box-shadow: 0 0 10px rgba(106, 74, 154, 0.7);
+        }
+        
+        .goals-list {
+            list-style-type: none;
+        }
+        
+        .goals-list li {
+            margin-bottom: 10px;
+            padding-left: 20px;
+            position: relative;
+        }
+        
+        .goals-list li:before {
+            content: "•";
+            color: #6a4a9a;
+            position: absolute;
+            left: 0;
+        }
+        
+        /* Модальные окна */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .reinforcements-modal {
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #6a4a9a;
+            padding: 20px;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(106, 74, 154, 0.7);
+        }
+        
+        .reinforcements-title {
+            font-size: 24px;
+            color: #b090e0;
+            margin-bottom: 15px;
+        }
+        
+        .reinforcements-image {
+            width: 100%;
+            height: 200px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin: 15px 0;
+        }
+        
+        .achievements-modal {
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #6a4a9a;
+            padding: 20px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(106, 74, 154, 0.7);
+        }
+        
+        .achievements-title {
+            font-size: 24px;
+            color: #b090e0;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .achievement-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(20, 20, 30, 0.7);
+            border: 1px solid #3a2a4a;
+        }
+        
+        .achievement-icon {
+            width: 50px;
+            height: 50px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        
+        .achievement-details {
+            flex: 1;
+        }
+        
+        .achievement-name {
+            font-size: 16px;
+            color: #b090e0;
+            margin-bottom: 5px;
+        }
+        
+        .achievement-desc {
+            font-size: 12px;
+            color: #8a8aaa;
+        }
+        
+        .contact-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .contact-circle {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(160, 100, 255, 0.8) 0%, rgba(106, 74, 154, 0.4) 70%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 50px rgba(160, 100, 255, 0.7);
+            position: relative;
+        }
+        
+        .contact-light {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            animation: glow 1.5s infinite alternate;
+        }
+        
+        .contact-message {
+            margin-top: 30px;
+            color: #b090e0;
+            font-size: 18px;
+            text-align: center;
+            max-width: 400px;
+            background: rgba(10, 10, 15, 0.8);
+            padding: 15px;
+            border: 1px solid #6a4a9a;
+            display: none;
+        }
+        
+        /* Новые модальные окна для кнопок действий */
+        .spell-modal, .faceless-modal, .portal-modal {
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #6a4a9a;
+            padding: 20px;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(106, 74, 154, 0.7);
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            color: #b090e0;
+            margin-bottom: 15px;
+        }
+        
+        .modal-image {
+            width: 100%;
+            height: 200px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin: 15px 0;
+        }
+        
+        .modal-message {
+            font-size: 16px;
+            color: #c0c0d0;
+            margin-bottom: 15px;
+        }
+        
+        /* Бестиарий */
+        .bestiary-modal {
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #6a4a9a;
+            padding: 20px;
+            width: 90%;
+            height: 90%;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(106, 74, 154, 0.7);
+        }
+        
+        .bestiary-title {
+            font-size: 28px;
+            color: #b090e0;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        /* Двухколоночный бестиарий */
+        .bestiary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .creature-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(20, 20, 30, 0.7);
+            border: 1px solid #3a2a4a;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .creature-item:hover {
+            background: rgba(30, 30, 40, 0.7);
+            border-color: #6a4a9a;
+        }
+        
+        /* Уменьшенные картинки в бестиарии до 120x120px */
+        .creature-icon {
+            width: 120px;
+            height: 120px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin-right: 15px;
+            flex-shrink: 0;
+            border: 1px solid #3a2a4a;
+        }
+        
+        /* Увеличенный и жирный текст в бестиарии */
+        .creature-details {
+            flex: 1;
+            font-weight: bold; /* Делаем текст жирным */
+        }
+        
+        .creature-name {
+            font-size: 18px; /* Увеличиваем размер шрифта */
+            color: #b090e0;
+            margin-bottom: 8px;
+            font-weight: 700; /* Делаем еще жирнее */
+        }
+        
+        .creature-desc {
+            font-size: 14px; /* Увеличиваем размер шрифта */
+            color: #8a8aaa;
+            font-weight: 600; /* Делаем полужирным */
+        }
+        
+        .creature-full-info {
+            display: none;
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(15, 15, 20, 0.8);
+            border: 1px solid #3a2a4a;
+            font-size: 14px; /* Увеличиваем размер шрифта */
+            font-weight: 600; /* Делаем полужирным */
+            grid-column: 1 / -1; /* Занимает обе колонки */
+        }
+        
+        /* Стили для угрозы */
+        .threat-level {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .threat-safe { background: #ffffff; color: #000000; }
+        .threat-easy { background: #00aa00; color: #ffffff; }
+        .threat-medium { background: #ffaa00; color: #000000; }
+        .threat-high { background: #ff5500; color: #ffffff; }
+        .threat-dangerous { background: #ff0000; color: #ffffff; }
+        .threat-very-dangerous { background: #aa0000; color: #ffffff; }
+        .threat-deadly { background: #000000; color: #ffffff; }
+        
+        /* Стили для системы фракций */
+        .faction-stats-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(10, 10, 15, 0.9);
+            border: 1px solid #2a1a3a;
+            border-radius: 5px;
+        }
+        
+        .faction-stat-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: rgba(20, 20, 30, 0.7);
+            border-radius: 3px;
+        }
+        
+        .faction-color-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 1px solid #3a2a4a;
+        }
+        
+        .faction-info {
+            flex: 1;
+        }
+        
+        .faction-name {
+            font-size: 12px;
+            color: #c0c0d0;
+            margin-bottom: 2px;
+        }
+        
+        .faction-control {
+            font-size: 10px;
+            color: #8a8aaa;
+        }
+        
+        .faction-count {
+            font-size: 14px;
+            font-weight: bold;
+            color: #6a4a9a;
+        }
+        
+        .territory-controls {
+            margin-top: 10px;
+        }
+        
+        .territory-toggle {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 8px;
+            background: rgba(15, 15, 20, 0.8);
+            border: 1px solid #3a2a4a;
+            color: #a0a0c0;
+            font-family: 'Cinzel', serif;
+            font-size: 12px;
+            cursor: pointer;
+            margin-bottom: 5px;
+        }
+        
+        .territory-toggle.active {
+            background: rgba(106, 74, 154, 0.3);
+            border-color: #6a4a9a;
+        }
+        
+        /* Модальное окно дипломатии */
+        .diplomacy-modal {
+            background: rgba(10, 10, 15, 0.95);
+            border: 2px solid #6a4a9a;
+            padding: 20px;
+            max-width: 700px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(106, 74, 154, 0.7);
+        }
+        
+        .diplomacy-title {
+            font-size: 28px;
+            color: #b090e0;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .faction-diplomacy-item {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(20, 20, 30, 0.7);
+            border: 1px solid #3a2a4a;
+        }
+        
+        .faction-diplomacy-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .faction-diplomacy-name {
+            font-size: 20px;
+            color: #b090e0;
+            margin-left: 10px;
+        }
+        
+        .diplomacy-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .diplomacy-stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #3a2a4a;
+        }
+        
+        .diplomacy-relation {
+            font-size: 16px;
+            margin-top: 10px;
+            padding: 8px;
+            border-radius: 3px;
+            text-align: center;
+        }
+        
+        .relation-hostile { background: #5a2a2a; color: #ff8080; }
+        .relation-neutral { background: #5a5a2a; color: #ffff80; }
+        .relation-friendly { background: #2a5a2a; color: #80ff80; }
+        .relation-allied { background: #2a5a5a; color: #80ffff; }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 50px rgba(160, 100, 255, 0.7); }
+            50% { transform: scale(1.05); box-shadow: 0 0 70px rgba(160, 100, 255, 0.9); }
+            100% { transform: scale(1); box-shadow: 0 0 50px rgba(160, 100, 255, 0.7); }
+        }
+        
+        @keyframes glow {
+            0% { background: rgba(255, 255, 255, 0.3); }
+            100% { background: rgba(255, 255, 255, 0.7); }
+        }
+        
+        @media (max-width: 1400px) {
+            .sidebar, .sidebar-right {
+                width: 280px;
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .sidebar, .sidebar-right {
+                width: 250px;
+            }
+            
+            .bestiary-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 900px) {
+            .sidebar-right {
+                display: none;
+            }
+            
+            .master-info {
+                flex-direction: column;
+            }
+            
+            .master-photo {
+                margin-right: 0;
+                margin-bottom: 15px;
+            }
+            
+            .order-buttons {
+                flex-direction: column;
+            }
+            
+            .order-btn {
+                margin: 5px 0;
+            }
+            
+            .bestiary-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="logo">
+                <div class="logo-text">ОРДЕН ПУСТОТЫ</div>
+                <div class="subtitle">Карта Таганрога</div>
+            </div>
+            
+            <div class="magic-bars">
+                <div class="magic-bar">
+                    <div class="magic-bar-label">
+                        <span>Магическая энергия</span>
+                        <span id="primordial-value">78%</span>
+                    </div>
+                    <div class="magic-bar-container">
+                        <div class="magic-bar-fill primordial-magic" style="width: 78%"></div>
+                        <div class="magic-bar-value">78%</div>
+                    </div>
+                </div>
+                
+                <div class="magic-bar">
+                    <div class="magic-bar-label">
+                        <span>Изначальная магия</span>
+                        <span id="void-value">12%</span>
+                    </div>
+                    <div class="magic-bar-container">
+                        <div class="magic-bar-fill void-energy" style="width: 12%"></div>
+                        <div class="magic-bar-value">12%</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <div class="control-title"><i class="faction-icon">⚔</i> Управление картой</div>
+                    <button class="btn" id="zoom-in">
+                        <div class="btn-icon" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"%236a4a9a\"><path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z\"/></svg>')"></div>
+                        Увеличить
+                    </button>
+                    <button class="btn" id="zoom-out">
+                        <div class="btn-icon" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"%236a4a9a\"><path d=\"M19 13H5v-2h14v2z\"/></svg>')"></div>
+                        Уменьшить
+                    </button>
+                    <button class="btn" id="reset-view">
+                        <div class="btn-icon" style="background-image: url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"%236a4a9a\"><path d=\"M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z\"/></svg>')"></div>
+                        Сбросить вид
+                    </button>
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-title"><i class="faction-icon">⌖</i> Поиск</div>
+                    <div class="search-box">
+                        <input type="text" class="search-input" placeholder="Поиск местности...">
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-title"><i class="faction-icon">☗</i> Фильтры</div>
+                    <button class="btn active" data-filter="all">Все объекты</button>
+                    <button class="btn" data-filter="altars">Алтари</button>
+                    <button class="btn" data-filter="bases">Базы и форпосты</button>
+                    <button class="btn" data-filter="locations">Локации</button>
+                    <button class="btn" data-filter="legendary">Легендарные объекты</button>
+                </div>
+            </div>
+            
+            <!-- Панель фракций -->
+            <div id="faction-stats-panel"></div>
+            
+            <div class="legend">
+                <div class="control-title"><i class="faction-icon">♚</i> Легенда карты</div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #240936; border: 2px solid #240935;"></div>
+                    <span>Алтари (кристалл)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #240936; border: 2px solid #240935;"></div>
+                    <span>Базы и форпосты (щит)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #240936; border: 2px solid #240935;"></div>
+                    <span>Локации (круг)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #240936; border: 2px solid #240935;"></div>
+                    <span>Легендарные объекты (звезда)</span>
+                </div>
+                <div class="control-title" style="margin-top: 15px;"><i class="faction-icon">⚠</i> Уровни угрозы</div>
+                <div class="legend-item">
+                    <div class="legend-color threat-safe"></div>
+                    <span>Безопасно</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-easy"></div>
+                    <span>Легкий</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-medium"></div>
+                    <span>Средний</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-high"></div>
+                    <span>Выше среднего</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-dangerous"></div>
+                    <span>Опасно</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-very-dangerous"></div>
+                    <span>Очень опасно</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color threat-deadly"></div>
+                    <span>Смертельно</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            <div class="fog-of-war"></div>
+        </div>
+        
+        <div class="sidebar-right">
+            <div class="header">
+                <h1>Справочник</h1>
+                <div class="subtitle">Информация об объектах</div>
+                <button class="info-btn" id="show-order-info">Орден Пустоты</button>
+                <button class="info-btn" id="show-bestiary" style="margin-top: 10px;">Бестиарий</button>
+                <button class="info-btn" id="show-diplomacy" style="margin-top: 10px;">Дипломатия</button>
+            </div>
+            
+            <div class="info-panel" id="info-panel">
+                <div class="info-title">Выберите объект на карте</div>
+                <div class="info-content">
+                    Нажмите на любой маркер на карте, чтобы увидеть информацию об объекте.
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <div class="action-btn" id="use-spell">
+                    <div class="action-icon" style="background-image: url('https://i.pinimg.com/originals/be/2f/dd/be2fdd42a3778fd3691fab25213c48f9.png')"></div>
+                    <span>Использовать заклинание</span>
+                </div>
+                <div class="action-btn" id="summon-faceless">
+                    <div class="action-icon" style="background-image: url('https://avatars.mds.yandex.net/i?id=d2b48fea73c556b1be69b02dd413b3f7_sr-9065664-images-thumbs&n=13')"></div>
+                    <span>Призвать Безликого</span>
+                </div>
+                <div class="action-btn" id="open-portal">
+                    <div class="action-icon" style="background-image: url('https://avatars.mds.yandex.net/i?id=4d60ccb91c0a3b130ff40e4dfa623884_l-12537594-images-thumbs&n=13')"></div>
+                    <span>Открыть портал</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Страница информации об Ордене Пустоты -->
+    <div class="order-page" id="order-page">
+        <div class="order-content">
+            <button class="back-btn" id="back-to-map">Вернуться к карте</button>
+            
+            <div class="order-header">
+                <div class="order-title">ОРДЕН ПУСТОТЫ</div>
+                <div class="subtitle">Тайная организация, управляющая магическими потоками</div>
+            </div>
+            
+            <div class="master-info">
+                <div class="master-photo" style="background-image: url('https://sun9-14.userapi.com/s/v1/ig2/yjKh7RIs3MOdkLnZzjB8CjBB6X2fRt39Njblb387nEbiLXDo01FbZw5vaMJz7EYj_nRZsuQsvQ6O6kkdlg01eIaQ.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1080x1080,1280x1280,1440x1440,2048x2048&from=bu&cs=2048x0')"></div>
+                <div class="master-details">
+                    <div class="master-name">Магистр Аграилагс</div>
+                    <p>Верховный правитель Ордена Пустоты, обладающий невероятной магической силой и знаниями, накопленными за века существования Ордена. Бывший шаман, обратившийся к алтарю бурь для получения магической силы.</p>
+                    <p>Под его руководством Орден превратился в могущественную организацию, контролирующую магические потоки и влияющую на судьбы мира.</p>
+                </div>
+            </div>
+            
+            <div class="order-section">
+                <div class="section-title">Об Ордене Пустоты</div>
+                <p>Орден Пустоты — древняя организация, посвященная изучению и контролю магических энергий. Члены Ордена верят, что пустота является источником всей магии, и стремятся понять её природу, чтобы использовать эту силу для поддержания баланса в мире.</p>
+                <p>Основанный в эпоху Великого Раскола, Орден с тех пор действует в тени, влияя на ход истории через контроль над ключевыми магическими точками, такими как алтари и узлы силы.</p>
+            </div>
+            
+            <div class="order-section">
+                <div class="section-title">Цели в настоящий момент</div>
+                <ul class="goals-list">
+                    <li>Установление контроля над всеми алтарями в регионе Таганрога</li>
+                    <li>Стабилизация магических потоков после недавнего разлома</li>
+                    <li>Нейтрализация угрозы со стороны Лесного Союза</li>
+                    <li>Подготовка к предстоящему соединению миров</li>
+                    <li>Исследование аномалий в районе Реки Азары</li>
+                </ul>
+            </div>
+            
+            <div class="order-buttons">
+                <button class="order-btn" id="contact-order">Связаться</button>
+                <button class="order-btn" id="request-reinforcements">Запросить подкрепление</button>
+                <button class="order-btn" id="view-achievements">Просмотреть достижения</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно подкрепления -->
+    <div class="modal-overlay" id="reinforcements-modal">
+        <div class="reinforcements-modal">
+            <div class="reinforcements-title">Отряд выслан на ваши позиции</div>
+            <div class="reinforcements-image" style="background-image: url('https://avatars.mds.yandex.net/i?id=f0a908e80ee7bcd2695692fb552ffca8dd0ec512-4146488-images-thumbs&n=13')"></div>
+            <p>Силы Ордена Пустоты уже в пути. Ожидайте прибытия подкрепления в течение 15 минут.</p>
+            <button class="order-btn" id="close-reinforcements" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно достижений -->
+    <div class="modal-overlay" id="achievements-modal">
+        <div class="achievements-modal">
+            <div class="achievements-title">Достижения Ордена Пустоты</div>
+            
+            <div class="achievement-item">
+                <div class="achievement-icon" style="background-image: url('https://sun9-26.userapi.com/s/v1/ig2/ZLGTB2zZVwTttp7PLc-2p0OhEGymyK4wackNHkg8POVV6pgr4XksZW-DKxTAjQiqJlGgkwuW0GfX899t9HyuBl9a.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=RRUuqVClYw0Ik4M4nKQ9t6CQTqtn9S7bfNBclf8jg8w&cs=240x0')"></div>
+                <div class="achievement-details">
+                    <div class="achievement-name">Контроль над алтарями</div>
+                    <div class="achievement-desc">Установлен контроль над 4 из 5 алтарей в регионе Таганрога</div>
+                </div>
+            </div>
+            
+            <div class="achievement-item">
+                <div class="achievement-icon" style="background-image: url('https://sun9-26.userapi.com/s/v1/ig2/ZLGTB2zZVwTttp7PLc-2p0OhEGymyK4wackNHkg8POVV6pgr4XksZW-DKxTAjQiqJlGgkwuW0GfX899t9HyuBl9a.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=RRUuqVClYw0Ik4M4nKQ9t6CQTqtn9S7bfNBclf8jg8w&cs=240x0')"></div>
+                <div class="achievement-details">
+                    <div class="achievement-name">Магические барьеры</div>
+                    <div class="achievement-desc">Установлены защитные барьеры вокруг ключевых объектов Ордена</div>
+                </div>
+            </div>
+            
+            <div class="achievement-item">
+                <div class="achievement-icon" style="background-image: url('https://sun9-26.userapi.com/s/v1/ig2/ZLGTB2zZVwTttp7PLc-2p0OhEGymyK4wackNHkg8POVV6pgr4XksZW-DKxTAjQiqJlGgkwuW0GfX899t9HyuBl9a.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=RRUuqVClYw0Ik4M4nKQ9t6CQTqtn9S7bfNBclf8jg8w&cs=240x0')"></div>
+                <div class="achievement-details">
+                    <div class="achievement-name">Нейтрализация гноллов</div>
+                    <div class="achievement-desc">Успешно нейтрализована угроза со стороны племени гноллов</div>
+                </div>
+            </div>
+            
+            <div class="achievement-item">
+                <div class="achievement-icon" style="background-image: url('https://sun9-26.userapi.com/s/v1/ig2/ZLGTB2zZVwTttp7PLc-2p0OhEGymyK4wackNHkg8POVV6pgr4XksZW-DKxTAjQiqJlGgkwuW0GfX899t9HyuBl9a.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=RRUuqVClYw0Ik4M4nKQ9t6CQTqtn9S7bfNBclf8jg8w&cs=240x0')"></div>
+                <div class="achievement-details">
+                    <div class="achievement-name">Портал в нижние миры</div>
+                    <div class="achievement-desc">Успешно открыт и стабилизирован портал в демонические измерения</div>
+                </div>
+            </div>
+            
+            <button class="order-btn" id="close-achievements" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно связи -->
+    <div class="contact-modal" id="contact-modal">
+        <div class="contact-circle">
+            <div class="contact-light"></div>
+        </div>
+        <div class="contact-message" id="contact-message">
+            К сожалению, в настоящий момент Магистр занят. Попробуйте связаться позже.
+        </div>
+    </div>
+
+    <!-- Модальное окно заклинания -->
+    <div class="modal-overlay" id="spell-modal">
+        <div class="spell-modal">
+            <div class="modal-title">Использование заклинания</div>
+            <div class="modal-message">Сначала изучите - хотя бы одно заклинание, перед тем как его применять 😊</div>
+            <button class="order-btn" id="close-spell" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно призыва безликого -->
+    <div class="modal-overlay" id="faceless-modal">
+        <div class="faceless-modal">
+            <div class="modal-title">Призыв Безликого</div>
+            <div class="modal-message">Вы еще не получили благословение Малассы. Безликим - вы не интересны...</div>
+            <div class="modal-image" style="background-image: url('https://avatars.mds.yandex.net/i?id=6ee2383f9c94638f8039170eba67ecb1_l-5277757-images-thumbs&n=13')"></div>
+            <button class="order-btn" id="close-faceless" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно открытия портала -->
+    <div class="modal-overlay" id="portal-modal">
+        <div class="portal-modal">
+            <div class="modal-title">Открытие портала</div>
+            <div class="modal-message">У вас слишком низкий ранг - для открытия портала!</div>
+            <button class="order-btn" id="close-portal" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно бестиария -->
+    <div class="modal-overlay" id="bestiary-modal">
+        <div class="bestiary-modal">
+            <div class="bestiary-title">Бестиарий Ордена Пустоты</div>
+            <div id="bestiary-content">
+                <!-- Содержимое бестиария будет заполнено через JavaScript -->
+            </div>
+            <button class="order-btn" id="close-bestiary" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно дипломатии -->
+    <div class="modal-overlay" id="diplomacy-modal">
+        <div class="diplomacy-modal">
+            <div class="diplomacy-title">Дипломатия</div>
+            <div id="diplomacy-content">
+                <!-- Содержимое дипломатии будет заполнено через JavaScript -->
+            </div>
+            <button class="order-btn" id="close-diplomacy" style="margin-top: 15px;">Закрыть</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Инициализация карты с расширенными границами
+        const map = L.map('map', {
+            minZoom: 12,
+            maxZoom: 18,
+            maxBounds: [
+                [47.302872, 38.739573], // Северо-запад
+                [47.139713, 38.993083]  // Юго-восток
+            ],
+            maxBoundsViscosity: 1.0
+        }).setView([47.221293, 38.866378], 13);
+
+        // Добавление слоя карты (используем OpenStreetMap как основу)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            opacity: 0.8
+        }).addTo(map);
+
+        // Стилизация карты под Орден Пустоты
+        const style = document.createElement('style');
+        style.textContent = `
+            .leaflet-container {
+                background: #0a0a0f;
+                filter: hue-rotate(260deg) saturate(1.3) brightness(0.7) contrast(1.3);
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Уровни угрозы
+        const THREAT_LEVELS = {
+            SAFE: {name: "Безопасно", color: "#ffffff", class: "threat-safe"},
+            EASY: {name: "Легкий", color: "#00aa00", class: "threat-easy"},
+            MEDIUM: {name: "Средний", color: "#ffaa00", class: "threat-medium"},
+            HIGH: {name: "Выше среднего", color: "#ff5500", class: "threat-high"},
+            DANGEROUS: {name: "Опасно", color: "#ff0000", class: "threat-dangerous"},
+            VERY_DANGEROUS: {name: "Очень опасно", color: "#aa0000", class: "threat-very-dangerous"},
+            DEADLY: {name: "Смертельно", color: "#000000", class: "threat-deadly"}
+        };
+
+        // Фракции и их цвета
+        const factions = {
+            VOID_ORDER: { 
+                name: "Орден Пустоты", 
+                color: "#6a4a9a", 
+                control: 0,
+                description: "Тайная организация, управляющая магическими потоками",
+                strength: "Очень сильная",
+                interests: "Контроль над магическими узлами, исследование пустоты, стабилизация магических потоков"
+            },
+            FOREST_UNION: { 
+                name: "Лесной Союз", 
+                color: "#2a6a4a", 
+                control: 0,
+                description: "Эльфы и феи, защитники природы",
+                strength: "Сильная",
+                interests: "Защита природы, сохранение лесов, контроль над природной магией",
+                relation: "neutral"
+            },
+            GNOLL_CLANS: { 
+                name: "Кланы Гноллов", 
+                color: "#8a5a2a", 
+                control: 0,
+                description: "Гиеноподобные гуманоиды, известные своей жестокостью",
+                strength: "Средняя",
+                interests: "Расширение территории, охота, контроль над ресурсами",
+                relation: "hostile"
+            },
+            NAG_TRIBE: { 
+                name: "Племя Наг", 
+                color: "#2a5a8a", 
+                control: 0,
+                description: "Змеелюди, обитающие в водных просторах",
+                strength: "Сильная",
+                interests: "Контроль над водными путями, морская торговля, защита нерестилищ",
+                relation: "neutral"
+            },
+            MUTANTS: { 
+                name: "Мутанты", 
+                color: "#5a2a2a", 
+                control: 0,
+                description: "Искаженные магией существа с непредсказуемыми способностями",
+                strength: "Слабая",
+                interests: "Выживание, поиск убежища, эксперименты с мутациями",
+                relation: "hostile"
+            },
+            UNDEAD: { 
+                name: "Нежить", 
+                color: "#3a5a3a", 
+                control: 0,
+                description: "Восставшие мертвецы, личи, вампиры и другая нечисть",
+                strength: "Средняя",
+                interests: "Расширение некрополей, поиск древних артефактов, обращение живых",
+                relation: "hostile"
+            },
+            NEUTRAL: { 
+                name: "Нейтральные", 
+                color: "#5a5a5a", 
+                control: 0,
+                description: "Территории без явного контроля",
+                strength: "Различная",
+                interests: "Различные",
+                relation: "neutral"
+            }
+        };
+
+        // Данные об объектах Таганрога в стиле Ордена Пустоты
+        const locations = [
+            {
+                name: "Алтарь бурь",
+                coords: [47.225478, 38.872613],
+                type: "altars",
+                description: "Изначальный алтарь, к которому Аграилагс обратился для получения магической силы и стал шаманом. Здесь же была его первая опорная база и кузня, где ковались Неприкаянные. Место насыщено энергией стихий, особенно воздуха и молний.",
+                magic: 12,
+                void: 85,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Алтарь разрушений",
+                coords: [47.220937, 38.899702],
+                type: "altars",
+                description: "Демонический алтарь, где можно взывать к Барону разрушений и подписывать контракты с демонами. Говорят, что каждое полнолуние здесь открывается портал в нижние миры, откуда можно призвать могущественных существ.",
+                magic: 8,
+                void: 70,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Алтарь пучин",
+                coords: [47.199635, 38.899808],
+                type: "altars",
+                description: "Алтарь на возвышенности перед морем, где Аграилагс хотел, чтобы его захоронили соратники. С духами моря можно провести диалог в этом месте и напитаться магической энергией. Вода здесь обладает особыми свойствами.",
+                magic: 10,
+                void: 60,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Алтарь песков",
+                coords: [47.228103, 38.835147],
+                type: "altars",
+                description: "На этом алтаре можно обратиться к прошлому, стертому в песках, и получить магические навыки искажения. Легенды гласят, что здесь когда-то был великий город, поглощенный пустыней за одну ночь.",
+                magic: 9,
+                void: 75,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Узел тьмы",
+                coords: [47.216107, 38.880184],
+                type: "legendary",
+                description: "Трон Аграилагса в настоящий момент, на котором он планирует действия. Это место концентрации темной магии, откуда простираются нити влияния на все окрестные земли. Защищено мощными заклинаниями и ловушками.",
+                magic: 35,
+                void: 90,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Раскопки",
+                coords: [47.243977, 38.937554],
+                type: "locations",
+                description: "Карьер с разного типа рудой. Здесь добывают редкие минералы, обладающие магическими свойствами. Работа в карьере опасна - часты обвалы и нападения существ из подземелий.",
+                magic: 5,
+                void: 40,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Урочище",
+                coords: [47.260475, 38.889158],
+                type: "bases",
+                description: "Главная база гноллов, где так же появляются волколаки. Место мрачное и опасное, окруженное болотами и чащобами. Говорят, что по ночам здесь можно услышать вой целой стаи оборотней.",
+                magic: 7,
+                void: 50,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Форпост Лесного союза",
+                coords: [47.226079, 38.885726],
+                type: "bases",
+                description: "Тут находятся в основном эльфы и феи. Форпост служит наблюдательным пунктом за деятельностью Лиги Теней. Эльфы поддерживают здесь магические барьеры, скрывающие их присутствие от непрошеных глаз.",
+                magic: 3,
+                void: 65,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "FOREST_UNION"
+            },
+            {
+                name: "Река Азары",
+                coords: [47.227505, 38.915394],
+                type: "locations",
+                description: "В основном тут находятся жабяки и стрекозаврики, которые мирно и спокойно живут. Весьма умиротворенное место, где обычно нет никаких враждебных существ. Воды реки обладают целебными свойствами.",
+                magic: 2,
+                void: 30,
+                threat: THREAT_LEVELS.SAFE,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Жертвенник матери гидры",
+                coords: [47.239124, 38.940654],
+                type: "altars",
+                description: "Тут делают подношения для морского монстра. Согласно легендам, в глубинах залива обитает древняя гидра, требующая регулярных жертвоприношений. В обмен на подношения она может даровать могущественные морские артефакты.",
+                magic: 6,
+                void: 55,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "NAG_TRIBE"
+            },
+            {
+                name: "Блокпост Наг",
+                coords: [47.197898, 38.946019],
+                type: "bases",
+                description: "Стратегически важный блокпост, контролируемый племенем Наг. Отсюда открывается вид на ключевые подступы к морскому побережью.",
+                magic: 4,
+                void: 45,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "NAG_TRIBE"
+            },
+            {
+                name: "Нерестилище Наг",
+                coords: [47.196588, 38.882246],
+                type: "bases",
+                description: "Священное место для племени Наг, где они размножаются и проводят свои древние ритуалы. Доступ посторонним строго запрещен.",
+                magic: 8,
+                void: 60,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "NAG_TRIBE"
+            },
+            {
+                name: "Тропа к адским вратам",
+                coords: [47.205652, 38.914258],
+                type: "locations",
+                description: "Загадочная тропа, ведущая к месту, где по легендам находится вход в нижние миры. Немногие решаются пройти по ней до конца.",
+                magic: 12,
+                void: 70,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Алтарь умиротворений",
+                coords: [47.250850, 38.936808],
+                type: "altars",
+                description: "Мирный алтарь, где маги могут восстановить свои силы и обрести душевное равновесие. Энергия здесь течет спокойно и размеренно.",
+                magic: 3,
+                void: 40,
+                threat: THREAT_LEVELS.EASY,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Черепашье озеро",
+                coords: [47.253291, 38.916443],
+                type: "locations",
+                description: "Озеро, населенное древними черепахами, обладающими магическими способностями. Говорят, что они хранят знания ушедших эпох.",
+                magic: 2,
+                void: 35,
+                threat: THREAT_LEVELS.SAFE,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Пастбище Ящериц",
+                coords: [47.222100, 38.854354],
+                type: "locations",
+                description: "Обширная территория, где обитают различные виды ящериц. Некоторые из них обладают уникальными магическими свойствами.",
+                magic: 1,
+                void: 25,
+                threat: THREAT_LEVELS.EASY,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Древний склеп",
+                coords: [47.207543, 38.903577],
+                type: "locations",
+                description: "Заброшенный склеп, где покоятся останки древних магов. Место обладает сильной некромантической энергией.",
+                magic: 15,
+                void: 80,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "UNDEAD"  // Передано Нежити
+            },
+            {
+                name: "Свалка механизмов",
+                coords: [47.243938, 38.868352],
+                type: "locations",
+                description: "Гигантская свалка древних механизмов и технологий, контролируемая мутантами. Они собирают и пытаются восстановить некоторые артефакты.",
+                magic: 5,
+                void: 20,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "MUTANTS"
+            },
+            {
+                name: "Форпост мутантов",
+                coords: [47.247908, 38.873935],
+                type: "bases",
+                description: "Передовой форпост мутантов, откуда они совершают вылазки в окрестности. Защищен примитивными, но эффективными укреплениями.",
+                magic: 6,
+                void: 30,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "MUTANTS"
+            },
+            {
+                name: "Великая свалка",
+                coords: [47.265894, 38.869625],
+                type: "locations",
+                description: "Колоссальная свалка, где по разведанным данным находится древний 'Дредноут' - мощный артефакт прошлой цивилизации.",
+                magic: 18,
+                void: 65,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "MUTANTS"
+            },
+            {
+                name: "Блокпост гноллов",
+                coords: [47.207008, 38.855873],
+                type: "bases",
+                description: "Пограничный блокпост, охраняемый гноллами. Контролирует подходы к их основной территории.",
+                magic: 5,
+                void: 40,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Застава Лесного союза",
+                coords: [47.212236, 38.939848],
+                type: "bases",
+                description: "Передовая застава эльфов и фей, следящая за активностью в прибрежной зоне.",
+                magic: 4,
+                void: 55,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "FOREST_UNION"
+            },
+            {
+                name: "Алтарь неба",
+                coords: [47.213704, 38.939318],
+                type: "altars",
+                description: "Высокогорный алтарь, обращенный к небесам. Здесь можно черпать энергию ветра и облаков.",
+                magic: 7,
+                void: 60,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Линейная застава гноллов 1",
+                coords: [47.222102, 38.929784],
+                type: "bases",
+                description: "Первая из трех линейных застав гноллов, образующих оборонительную линию.",
+                magic: 3,
+                void: 35,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Линейная застава гноллов 2",
+                coords: [47.219659, 38.932117],
+                type: "bases",
+                description: "Вторая из трех линейных застав гноллов, образующих оборонительную линию.",
+                magic: 3,
+                void: 35,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Линейная застава гноллов 3",
+                coords: [47.217193, 38.932946],
+                type: "bases",
+                description: "Третья из трех линейных застав гноллов, образующих оборонительную линию.",
+                magic: 3,
+                void: 35,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Союзный блокпост Наг и Лесного союза",
+                coords: [47.227207, 38.934985],
+                type: "bases",
+                description: "Уникальный совместный блокпост, где Наг и эльфы временно объединили усилия против общей угрозы.",
+                magic: 8,
+                void: 70,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Заброшенный демонический портал",
+                coords: [47.236710, 38.925004],
+                type: "locations",
+                description: "Остатки древнего демонического портала, который когда-то связывал миры. Теперь неактивен, но сохраняет остаточную энергию.",
+                magic: 20,
+                void: 85,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Застава чудовищ",
+                coords: [47.245549, 38.909847],
+                type: "bases",
+                description: "Стратегическая застава, охраняемая различными чудовищами, объединившимися для защиты территории.",
+                magic: 10,
+                void: 65,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Качалка минотавров",
+                coords: [47.250490, 38.920455],
+                type: "locations",
+                description: "Тренировочная площадка минотавров, где они оттачивают свои боевые навыки и проводят ритуальные бои.",
+                magic: 6,
+                void: 50,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Заброшенная шахта",
+                coords: [47.199240, 38.904420],
+                type: "locations",
+                description: "Заброшенная шахта, где когда-то добывали редкие минералы. Теперь здесь обитают различные подземные существа и мутанты.",
+                magic: 8,
+                void: 45,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "MUTANTS"
+            },
+            {
+                name: "Зарытый вход в подземный город",
+                coords: [47.219381, 38.927961],
+                type: "locations",
+                description: "Древний зарытый вход в легендарный подземный город, о котором ходят лишь слухи. Говорят, что здесь спрятаны несметные сокровища.",
+                magic: 15,
+                void: 70,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Статуя вождя и нефритовый бассейн",
+                coords: [47.209037, 38.936137],
+                type: "altars",
+                description: "Древняя статуя вождя племени Наг, окруженная нефритовым бассейном с целебной водой. Место проведения важных ритуалов.",
+                magic: 12,
+                void: 65,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "NAG_TRIBE"
+            },
+            {
+                name: "Лаборатория мутантов",
+                coords: [47.206742, 38.938470],
+                type: "bases",
+                description: "Секретная лаборатория, где проводятся эксперименты по созданию мутантов. Место крайне опасно и охраняется усиленными патрулями.",
+                magic: 18,
+                void: 80,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "MUTANTS"
+            },
+            {
+                name: "Обиталище баньши",
+                coords: [47.226681, 38.863554],
+                type: "locations",
+                description: "Место обитания баньши - духов, предвещающих смерть. Ночью здесь можно услышать их жуткие вопли.",
+                magic: 25,
+                void: 90,
+                threat: THREAT_LEVELS.DEADLY,
+                faction: "UNDEAD"  // Передано Нежити
+            },
+            {
+                name: "Форпост гноллов (союзный)",
+                coords: [47.216913, 38.877492],
+                type: "bases",
+                description: "Союзный форпост гноллов, где они сотрудничают с другими расами для защиты общих интересов.",
+                magic: 6,
+                void: 40,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "GNOLL_CLANS"
+            },
+            {
+                name: "Ратуша отрекшихся (нежить)",
+                coords: [47.225125, 38.903983],
+                type: "bases",
+                description: "Ратуша отрекшихся - нежити, которая сохранила часть своего разума. Место сбора и планирования действий нежити.",
+                magic: 22,
+                void: 85,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "UNDEAD"  // Передано Нежити
+            },
+            {
+                name: "Чародейская башня стихий",
+                coords: [47.208050, 38.898462],
+                type: "legendary",
+                description: "Древняя башня, где маги изучают и контролируют силы четырех стихий. Говорят, что здесь хранятся древние свитки с забытыми заклинаниями.",
+                magic: 30,
+                void: 75,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "VOID_ORDER"
+            },
+            {
+                name: "Тайное нерестилище",
+                coords: [47.232947, 38.907060],
+                type: "bases",
+                description: "Секретное место размножения древних морских существ. Доступ сюда строго ограничен, а сама территория охраняется могущественными заклинаниями.",
+                magic: 15,
+                void: 60,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "NAG_TRIBE"
+            },
+            // НОВЫЕ ОБЪЕКТЫ
+            {
+                name: "Родник",
+                coords: [47.276704, 38.979083],
+                type: "locations",
+                description: "Чистый родник с целебной водой, находящийся под контролем племени Наг. Вода из этого источника обладает магическими свойствами и используется в ритуалах.",
+                magic: 4,
+                void: 35,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "NAG_TRIBE"
+            },
+            {
+                name: "Семнадцатиэтажные башни",
+                coords: [47.227789, 38.875007],
+                type: "locations",
+                description: "Высокие башни, где изредка видят огнедышащих драконов. В подвалах этого здания сатанисты занимаются своими темными делами. От здания исходит страшная аура смерти и агонии.",
+                magic: 25,
+                void: 80,
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Шестнадцатиэтажная башня",
+                coords: [47.265781, 38.928655],
+                type: "locations",
+                description: "Высокая башня, на крыше которой изредка видны драконы, садящиеся для отдыха. Место обладает сильной магической аурой и привлекает различных мистических существ.",
+                magic: 18,
+                void: 70,
+                threat: THREAT_LEVELS.DANGEROUS,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Снесенное заброшенное здание",
+                coords: [47.218902, 38.866205],
+                type: "locations",
+                description: "Место, где когда-то стояло здание, а теперь можно услышать рев троглодитов. Ранее, когда здание еще не было снесено, тут часто появлялись сатанисты для проведения своих ритуалов.",
+                magic: 12,
+                void: 60,
+                threat: THREAT_LEVELS.HIGH,
+                faction: "NEUTRAL"
+            },
+            {
+                name: "Холм Павловской крепости",
+                coords: [47.270534, 38.830663],
+                type: "locations",
+                description: "Когда-то тут стояла Павловская крепость. Теперь на этом холме живут мурлоки и тролли. Место обладает древней историей и сильной остаточной магической энергией.",
+                magic: 8,
+                void: 45,
+                threat: THREAT_LEVELS.MEDIUM,
+                faction: "NEUTRAL"
+            }
+        ];
+
+        // Бестиарий - данные о существах
+        const bestiary = [
+            {
+                name: "Люди",
+                description: "Самая распространенная раса в регионе. Обладают разнообразными навыками и способностями.",
+                fullInfo: "Люди - адаптивные и амбициозные существа. Занимаются торговлей, ремеслами и магией. Имеют несколько фракций, включая Орден Пустоты.",
+                threat: THREAT_LEVELS.MEDIUM,
+                habitat: "Города, деревни, форпосты",
+                image: "https://sun9-35.userapi.com/s/v1/ig2/OG9Jeh6d0SurkMSwhE_R0I8V4yBn1HpCaEL_0W-8GQGDKEYWbuwoUjaeovagSlsZ1HNkTDOkMujj3nA1b5Pgi1FI.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=bR0JGKJNYFeYWP9SPwhw54JOK9DKHhLXoEGw7ej64KU&cs=240x0"
+            },
+            {
+                name: "Гноллы",
+                description: "Гиеноподобные гуманоиды, известные своей жестокостью и стайной тактикой боя.",
+                fullInfo: "Гноллы организуются в кланы под руководством альфа-самцов. Обладают острыми когтями и зубами, отличным ночным зрением.",
+                threat: THREAT_LEVELS.MEDIUM,
+                habitat: "Урочища, пещеры, заброшенные территории",
+                image: "https://sun9-87.userapi.com/s/v1/ig2/xaZfOg3EtNHi099B1Z9-iikY__wjBvHxE-sLMpnmz3zvQt8HkZWkQIym5CzR3gLlal_OoEMEaSWY5CdUexc0io0v.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=eIJn05aQyCyTJDp0fYpdM37Pl0iPLXfXCqC-VvqVyUg&cs=240x0"
+            },
+            {
+                name: "Феи",
+                description: "Крошечные крылатые существа, обладающие магией природы и иллюзий.",
+                fullInfo: "Феи защищают леса и природные места обитания. Могут быть как дружелюбными, так и опасными, если их рассердить.",
+                threat: THREAT_LEVELS.EASY,
+                habitat: "Леса, луга, цветочные поля",
+                image: "https://sun9-78.userapi.com/s/v1/ig2/KU3pb4ByxE5KR0Ig2-LEhWMYlabZU7Qfsbxt-4Tf1L8Qm_0peNmjNBcVWM4Cj7DlM0X9OtA_yHLc2-PSUtRFNp30.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=cCtyZcCKy0KQ5E6dJH3_fLuvEll4MTyNMRZ8I6urp0g&cs=360x0"
+            },
+            {
+                name: "Лесные эльфы",
+                description: "Древняя раса, живущая в гармонии с природой. Искусные лучники и друиды.",
+                fullInfo: "Лесные эльфы охраняют древние рощи и магические места. Обладают долголетием и связью с природной магией.",
+                threat: THREAT_LEVELS.MEDIUM,
+                habitat: "Леса, священные рощи",
+                image: "https://sun9-68.userapi.com/s/v1/ig2/42fF7MefkXW7jBiiiE8dCq_FvaF3JzU0sfVfO0QU_9lm6ynbWrgVABd-cf614BvzMFcq4vxSKg1ssEe81nLvTzAn.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=AJ-_o0ZQq9SRJFT6jy5-sFrvrnzI7mW_eEP7HjS2Tys&cs=360x0"
+            },
+            {
+                name: "Темные эльфы",
+                description: "Эльфы, обратившиеся к теневой магии. Мастера иллюзий и скрытности.",
+                fullInfo: "Темные эльфы предпочитают подземные города и ночной образ жизни. Эксперты в магии тьмы и ядов.",
+                threat: THREAT_LEVELS.HIGH,
+                habitat: "Подземелья, руины, ночные леса",
+                image: "https://sun9-11.userapi.com/s/v1/ig2/eALz6Y3B7ZyvxAAdG3qiTYY9HikEGZPo7R4l98LE5KQWsiE5WtaoVyQNVzuNXdlM16pl00pN_Ng1bJBkIaEtj2Me.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=3_4OxST5gc_AniU7yAUdH77cpjEZ42G_eczGnS0D5EU&cs=360x0"
+            },
+            {
+                name: "Волколаки",
+                description: "Люди-оборотни, способные превращаться в волков. Особенно опасны в полнолуние.",
+                fullInfo: "Волколаки обладают сверхчеловеческой силой, скоростью и регенерацией. Могут контролировать стаи обычных волков.",
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                habitat: "Леса, горные районы, логова",
+                image: "https://sun9-66.userapi.com/s/v1/ig2/xfvb58flHpirFei5QSa2zXFkRc4eRl54l254XV0HDcj0duUGIH_tEKml8H93BhL8oS_pOCmWGUuIjLdY1qBx3i1_.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=8yO6SO937nKcCc4auGymzHNLeQAw3swKVYBZzqBEHvY&cs=240x0"
+            },
+            {
+                name: "Наги",
+                description: "Змеелюди, обитающие в водных просторах. Обладают гипнотическими способностями.",
+                fullInfo: "Наги - древняя раса с развитой магией воды. Строят подводные города и поклоняются морским божествам.",
+                threat: THREAT_LEVELS.HIGH,
+                habitat: "Моря, реки, прибрежные зоны",
+                image: "https://sun9-68.userapi.com/s/v1/ig2/GcvvoZgFlgRTXOze7_bFFPAuXQyWT_-kZFAs50Lq82MTCMMmlGc4rIvyXZcYXC5qT0_Mbni22OajhvYlI6ql-i4L.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1080x1080,1280x1280,1440x1440,2048x2048&from=bu&u=QJYobcc1nvXfzKrHmhYN5ug9Sywxq8CjGI-wYZ2ZPmk&cs=240x0"
+            },
+            {
+                name: "Безликие",
+                description: "Загадочные существа без индивидуальности. Служат высшим силам.",
+                fullInfo: "Безликие не имеют эмоций и собственной воли. Исполняют приказы своих хозяев, обладают способностью к мимикрии.",
+                threat: THREAT_LEVELS.DEADLY,
+                habitat: "Межмировые пространства, места силы",
+                image: "https://sun9-40.userapi.com/s/v1/ig2/FR-t1C0ADK-BpTG0f6DLzUDVt2dIx0_zg_0irvL4IN6v99Zxvqz_VPBCy6rfWsYzpkaUOnvDn-7v5VfQncCes9g0.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x359,480x479,540x539,640x639,720x719,1080x1078,1280x1277,1440x1437,2560x2555&from=bu&u=cNRDwL-5Equ1GwCDHL_p4woap_ULesaVS1Mq0awltMg&cs=240x0"
+            },
+            {
+                name: "Жабяки",
+                description: "Мирные земноводные существа, обитающие в болотистых местностях.",
+                fullInfo: "Жабяки занимаются рыболовством и собирательством. Обладают ядовитыми выделениями для защиты.",
+                threat: THREAT_LEVELS.SAFE,
+                habitat: "Болота, реки, озера",
+                image: "https://sun9-1.userapi.com/s/v1/ig2/Mr01Rpzg3RXBsdrE-sweCwwZEmAJ69qLp1-UZLwhdZfkzsfJyv1RFXm9StagyiGin5ni0hIXiawWQ1WGUH3OXfAl.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=bhpHLpiuJJFXd0QQ_YxiQsSJK3FD8Nkx-6_8cwSB2Pc&cs=240x0"
+            },
+            {
+                name: "Демоны",
+                description: "Существа из нижних миров, питающиеся магической энергией и эмоциями.",
+                fullInfo: "Демоны могущественны и коварны. Заключают договоры с смертными в обмен на души или власть.",
+                threat: THREAT_LEVELS.DEADLY,
+                habitat: "Демонические порталы, места темных ритуалов",
+                image: "https://sun9-1.userapi.com/s/v1/ig2/eK0VtciNp7iTMLH1kUxHDNVy5BiW27OVps4qWvYT-e-U5cYh8EzzB7JkDiGR9dHYBLUL-OUeIVtkBSpKOgqaqpmh.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=T7zdCpSQOm90OuVJOo8vmRxIEpVoAdMKDEcy5y5LvW8&cs=240x0"
+            },
+            {
+                name: "Минотавры",
+                description: "Гуманоиды с головой быка. Невероятно сильные и выносливые воины.",
+                fullInfo: "Минотавры организуются в племена под руководством самых сильных особей. Уважают физическую силу и боевое мастерство.",
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                habitat: "Лабиринты, горные крепости, арены",
+                image: "https://sun9-50.userapi.com/s/v1/ig2/cfRm3QCWQveFwiBj0Btic06Vo1gY1Oyyn1bZDF_iHU99mT8u_-mBCZX0p6TxPTkavC4mgCt1b-BZMAzNwziilT7r.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1080x1080,1280x1280,1440x1440,2560x2560&from=bu&u=TQs-S0M5oCnIWoVNEeNAAKRsHdwbLBuFaIQhPfb7WfY&cs=360x0"
+            },
+            {
+                name: "Мутанты",
+                description: "Искаженные магией или экспериментами существа с непредсказуемыми способностями.",
+                fullInfo: "Мутанты часто страдают от своих мутаций, но обладают уникальными способностями. Могут быть как агрессивными, так и разумными.",
+                threat: THREAT_LEVELS.HIGH,
+                habitat: "Заброшенные лаборатории, зоны магических катастроф",
+                image: "https://sun9-23.userapi.com/s/v1/ig2/WafMmKsp9-gP1-MMzljZI8efboR86tPcOyeKoqDG_Ic234jSOTolv7RaJvz1JUI4rOOqDqqJSQi1Pp214QhAaKbd.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=fNmI7zPQhD-PQbV76ixrsUYcyF5dERlSr3OZR8g3noE&cs=240x0"
+            },
+            {
+                name: "Элементали",
+                description: "Духи стихий: огня, воды, земли и воздуха. Обладают чистой магической силой.",
+                fullInfo: "Элементали рождаются из концентрации магической энергии. Могут быть как мирными хранителями, так и разрушительными силами.",
+                threat: THREAT_LEVELS.DANGEROUS,
+                habitat: "Места силы, алтари, зоны магических аномалий",
+                image: "https://sun9-30.userapi.com/s/v1/ig2/BWmIbEMwHzzQWxnTOv0fujOjyKYwP3arUSOwEzwl8Nj6J9Q556fn50ZGPkxYT_j3UMTvNNvq9gHGQ60ATUVWnKDJ.jpg?quality=95&as=32x32,48x49,72x73,108x109,160x162,240x243,360x364,480x485,540x546,640x647,720x728,1080x1092,1280x1294,1440x1456,1551x1568&from=bu&u=K81JyntPEL6vWIqelOAeEqpS7oQ7iadgEaoydEwt0Vo&cs=360x0"
+            },
+            {
+                name: "Гидры",
+                description: "Многоголовые чудовища с регенеративными способностями. Крайне опасны.",
+                fullInfo: "Гидры обладают способностью отращивать отрубленные головы. Каждая голова может атаковать независимо.",
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                habitat: "Болота, глубокие озера, подземные пещеры",
+                image: "https://sun9-24.userapi.com/s/v1/ig2/RiHtI46sdQaBFRY6GF7xSbxwwovTRqBMncH__LAHYPDCkdp3DKcD8J0BNZdKql8EKYo5yfi86CXqUkyhh8jTmtnN.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1080x1080,1280x1280,1440x1440,2048x2048&from=bu&u=88aNsrYP5t947tbNxpHz5eOt9JT_C6qAPMMb4aJBG5Y&cs=360x0"
+            },
+            {
+                name: "Троглодиты",
+                description: "Подземные обитатели, редко появляющиеся на поверхности.",
+                fullInfo: "Троглодиты очень редко встречаются, так как на поверхность не выходят вовсе. Живут в глубоких пещерах и туннелях.",
+                threat: THREAT_LEVELS.MEDIUM,
+                habitat: "Глубокие пещеры, подземные города",
+                image: "https://sun9-18.userapi.com/s/v1/ig2/V_kj_z4BYxRW3e6gJSmo4Arh9wIaJ41vnMEkDw5ZTLQnJd7NbO9VKbFGs0eP_ci-Egjjds0Wo3raUVyaQJZHJEn9.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1080x1080,1280x1280,1440x1440,2560x2560&from=bu&u=GCEi4AlfAUu-wSZZst-K8NJ81sBttuUCdEUGpq_QMGs&cs=360x0"
+            },
+            {
+                name: "Соглядатаи",
+                description: "Малые духи Тьмы с множеством глаз.",
+                fullInfo: "Соглядатаи - малые духи Тьмы, имеющие облик летучего шара из теней с единственным горящим глазом пурпурного цвета посередине и несколькими стебельками, обрамляющими тело подобно щупальцам и несущими на концах по маленькому глазу. Говорят, что эти существа рождаются в чёрных крыльях Малассы, прежде чем отделиться и пойти блуждать по подземным королевствам. Встречаются так же редко, как безликие, но при этом не так опасны.",
+                threat: THREAT_LEVELS.HIGH,
+                habitat: "Подземные королевства, места темной магии",
+                image: "https://sun9-71.userapi.com/s/v1/ig2/TAriF26m1rBdy2nXGpmI21klUBubNrab5KvWuFRZMpG2JberVd1F3K3-9bmTcb4S7PAudMKOjDhPTq1AIhs7rLw_.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=5xiDASPw1qa0JYhlOeK3LWQ0WLUMqgKwZ4bHJv3uXTk&cs=360x0"
+            },
+            {
+                name: "Нежить",
+                description: "Некроманты, личи, вампиры, зомби и другая нечисть.",
+                fullInfo: "Нежить включает в себя разнообразных существ, оживленных темной магией: некромантов, личей, вампиров, зомби, баньши и других.",
+                threat: THREAT_LEVELS.VERY_DANGEROUS,
+                habitat: "Кладбища, руины, места темных ритуалов",
+                image: "https://sun9-63.userapi.com/s/v1/ig2/LN2Le3WJbWpDKK4vJ4dmZiEV1RmOOFVgYWvj8VGBOkOkny67YJaj3WLQ-SKqoX0B1M6aUYS4BBFdr8ZqGMVIRheM.jpg?quality=95&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,480x480,540x540,640x640,720x720,1024x1024&from=bu&u=4dui8PEZtkHSYB4WayMgsK7cSxdI-EuwQQKdSmaNDpA&cs=240x0"
+            },
+            {
+                name: "Драконы",
+                description: "Древние могущественные существа, давно не видели.",
+                fullInfo: "Драконы - древние существа огромной силы. Их давно не было видно в этих землях, но легенды о них сохранились.",
+                threat: THREAT_LEVELS.DEADLY,
+                habitat: "Горные вершины, древние логова",
+                image: "https://sun9-28.userapi.com/s/v1/if2/qcTtYkNkg8_RYJf5By1xs8lDyNNX2t3ChYHkM3sM00iHfydnViINH8vvEPJZfYa6sW13aqpzbUxR999cky_7L_-l.jpg?quality=95&as=32x30,48x44,72x67,108x100,160x148,240x222,360x333,480x444,540x500,640x592,720x666,855x791&from=bu&u=RNWyRhjrrACng4ij4EX-Z6YIRBWR9AY3gmV3GzD00Zo&cs=240x0"
+            },
+            {
+                name: "Тролли",
+                description: "Крупные горные обитатели с высокой регенерацией.",
+                fullInfo: "Тролли - большие и сильные существа, обитающие в горных районах. Обладают способностью к быстрой регенерации.",
+                threat: THREAT_LEVELS.DANGEROUS,
+                habitat: "Горные пещеры, каменные ущелья",
+                image: "https://sun9-49.userapi.com/s/v1/if2/W69B8pxwGe9Og0vhm57P9d_Zmr0CZ5CA2tLxZtDnAHqsoINiWeDDtYCIW11YgnSKOdtoUmMK6F9H1FaRwEm4bglZ.jpg?quality=95&as=32x30,48x46,72x69,108x103,160x152,240x228,360x343,480x457,540x514,640x609,720x685,826x786&from=bu&u=CLNU3EeJkElBlats7ge1lEfEuOyndGH6pRt72heuvA0&cs=240x0"
+            }
+        ];
+
+        // Создаем кастомные иконки для разных типов объектов
+        const createCustomIcon = (type, threat, faction) => {
+            const factionColor = factions[faction] ? factions[faction].color : "#593315";
+            const baseColor = factionColor;
+            const borderColor = "#805139";
+            const textColor = "#999999";
+            
+            if (type === 'altars') {
+                return L.divIcon({
+                    html: `
+                        <div style="
+                            width: 24px; 
+                            height: 24px; 
+                            background: ${baseColor};
+                            border: 2px solid ${borderColor};
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: ${textColor};
+                            font-size: 16px;
+                            font-weight: bold;
+                            box-shadow: 0 0 8px ${baseColor}, 0 0 12px rgba(89, 51, 21, 0.7);
+                        ">✦</div>
+                    `,
+                    className: 'custom-altar-marker',
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12]
+                });
+            } else if (type === 'legendary') {
+                return L.divIcon({
+                    html: `
+                        <div style="
+                            width: 24px; 
+                            height: 24px; 
+                            background: ${baseColor};
+                            border: 2px solid ${borderColor};
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: ${textColor};
+                            font-size: 14px;
+                            font-weight: bold;
+                            box-shadow: 0 0 8px ${baseColor}, 0 0 12px rgba(89, 51, 21, 0.7);
+                        ">★</div>
+                    `,
+                    className: 'custom-legendary-marker',
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12]
+                });
+            } else if (type === 'bases') {
+                return L.divIcon({
+                    html: `
+                        <div style="
+                            width: 22px; 
+                            height: 22px; 
+                            background: ${baseColor};
+                            border: 2px solid ${borderColor};
+                            border-radius: 5px 5px 10px 10px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: ${textColor};
+                            font-size: 12px;
+                            font-weight: bold;
+                            box-shadow: 0 0 6px ${baseColor}, 0 0 10px rgba(89, 51, 21, 0.7);
+                            position: relative;
+                            overflow: hidden;
+                        ">
+                            <div style="
+                                position: absolute;
+                                top: 2px;
+                                left: 50%;
+                                transform: translateX(-50%);
+                                width: 6px;
+                                height: 6px;
+                                background: ${borderColor};
+                                border-radius: 50%;
+                            "></div>
+                            <div style="
+                                width: 12px;
+                                height: 12px;
+                                border-left: 2px solid ${borderColor};
+                                border-right: 2px solid ${borderColor};
+                            "></div>
+                        </div>
+                    `,
+                    className: 'custom-base-marker',
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11]
+                });
+            } else {
+                return L.divIcon({
+                    html: `
+                        <div style="
+                            width: 16px; 
+                            height: 16px; 
+                            background: ${baseColor};
+                            border: 2px solid ${borderColor};
+                            border-radius: 50%;
+                            box-shadow: 0 0 5px ${baseColor}, 0 0 8px rgba(89, 51, 21, 0.7);
+                        "></div>
+                    `,
+                    className: 'custom-location-marker',
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+            }
+        };
+
+        // Создание маркеров для объектов
+        const markers = {};
+
+        locations.forEach(location => {
+            const marker = L.marker(location.coords, {
+                icon: createCustomIcon(location.type, location.threat, location.faction)
+            }).addTo(map);
+            
+            marker.bindPopup(`
+                <div style="min-width: 200px;">
+                    <h3 style="margin: 0 0 10px 0; color: #6a4a9a;">${location.name}</h3>
+                    <p style="margin: 0; font-size: 14px;">${location.description.substring(0, 100)}...</p>
+                    <div style="margin-top: 10px; font-size: 12px; color: #8a8aaa;">
+                        <div>Фракция: ${factions[location.faction].name}</div>
+                        <div>Магическая энергия: ${location.void}%</div>
+                        <div>Изначальная магия: ${location.magic}%</div>
+                        <div>Уровень угрозы: <span class="threat-level ${location.threat.class}">${location.threat.name}</span></div>
+                    </div>
+                </div>
+            `);
+            
+            marker.on('click', function() {
+                showLocationInfo(location);
+            });
+            
+            markers[location.name] = marker;
+        });
+
+        // Функция для отображения информации об объекте в правой панели
+        function showLocationInfo(location) {
+            const infoPanel = document.getElementById('info-panel');
+            infoPanel.innerHTML = `
+                <div class="info-title">${location.name} <span class="threat-level ${location.threat.class}">${location.threat.name}</span></div>
+                <div class="info-content">
+                    <p>${location.description}</p>
+                    <div style="height: 150px; background: rgba(40, 30, 60, 0.3); display: flex; align-items: center; justify-content: center; margin: 10px 0; border: 1px solid #3a2a4a;">
+                        <span>Изображение ${location.name}</span>
+                    </div>
+                    <p><strong>Тип:</strong> ${getTypeName(location.type)}</p>
+                    <p><strong>Фракция:</strong> <span style="color: ${factions[location.faction].color}">${factions[location.faction].name}</span></p>
+                    <p><strong>Координаты:</strong> ${location.coords[0].toFixed(6)}, ${location.coords[1].toFixed(6)}</p>
+                    <p><strong>Статус:</strong> ${getStatus(location.type)}</p>
+                    <div class="magic-bar">
+                        <div class="magic-bar-label">
+                            <span>Магическая энергия</span>
+                            <span>${location.void}%</span>
+                        </div>
+                        <div class="magic-bar-container">
+                            <div class="magic-bar-fill primordial-magic" style="width: ${location.void}%"></div>
+                            <div class="magic-bar-value">${location.void}%</div>
+                        </div>
+                    </div>
+                    <div class="magic-bar">
+                        <div class="magic-bar-label">
+                            <span>Изначальная магия</span>
+                            <span>${location.magic}%</span>
+                        </div>
+                        <div class="magic-bar-container">
+                            <div class="magic-bar-fill void-energy" style="width: ${location.magic}%"></div>
+                            <div class="magic-bar-value">${location.magic}%</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            updateMagicBars(location);
+        }
+
+        // Функция для отображения бестиария
+        function showBestiary() {
+            const bestiaryContent = document.getElementById('bestiary-content');
+            bestiaryContent.innerHTML = '<div class="bestiary-grid"></div>';
+            const bestiaryGrid = bestiaryContent.querySelector('.bestiary-grid');
+            
+            bestiary.forEach(creature => {
+                const creatureElement = document.createElement('div');
+                creatureElement.className = 'creature-item';
+                creatureElement.innerHTML = `
+                    <div class="creature-icon" style="background-image: url('${creature.image}')"></div>
+                    <div class="creature-details">
+                        <div class="creature-name">${creature.name} <span class="threat-level ${creature.threat.class}">${creature.threat.name}</span></div>
+                        <div class="creature-desc">${creature.description}</div>
+                        <div class="creature-full-info" style="display: none;">
+                            <p><strong>Подробное описание:</strong> ${creature.fullInfo}</p>
+                            <p><strong>Место обитания:</strong> ${creature.habitat}</p>
+                        </div>
+                    </div>
+                `;
+                
+                creatureElement.addEventListener('click', function() {
+                    const fullInfo = this.querySelector('.creature-full-info');
+                    fullInfo.style.display = fullInfo.style.display === 'none' ? 'block' : 'none';
+                });
+                
+                bestiaryGrid.appendChild(creatureElement);
+            });
+            
+            document.getElementById('bestiary-modal').style.display = 'flex';
+        }
+
+        // Функция для отображения дипломатии
+        function showDiplomacy() {
+            const diplomacyContent = document.getElementById('diplomacy-content');
+            diplomacyContent.innerHTML = '';
+            
+            // Показываем все фракции кроме Ордена Пустоты
+            Object.keys(factions).forEach(factionKey => {
+                if (factionKey === "VOID_ORDER") return; // Пропускаем Орден Пустоты
+                
+                const faction = factions[factionKey];
+                const relationText = getRelationText(faction.relation);
+                
+                const factionElement = document.createElement('div');
+                factionElement.className = 'faction-diplomacy-item';
+                factionElement.innerHTML = `
+                    <div class="faction-diplomacy-header">
+                        <div class="faction-color-indicator" style="background: ${faction.color}"></div>
+                        <div class="faction-diplomacy-name">${faction.name}</div>
+                    </div>
+                    <p>${faction.description}</p>
+                    <div class="diplomacy-stats">
+                        <div class="diplomacy-stat">
+                            <span>Сила фракции:</span>
+                            <span>${faction.strength}</span>
+                        </div>
+                        <div class="diplomacy-stat">
+                            <span>Контроль территорий:</span>
+                            <span>${faction.control}%</span>
+                        </div>
+                    </div>
+                    <p><strong>Интересы:</strong> ${faction.interests}</p>
+                    <div class="diplomacy-relation relation-${faction.relation}">
+                        Отношение: ${relationText}
+                    </div>
+                `;
+                
+                diplomacyContent.appendChild(factionElement);
+            });
+            
+            document.getElementById('diplomacy-modal').style.display = 'flex';
+        }
+
+        // Функция для получения текста отношения
+        function getRelationText(relation) {
+            switch(relation) {
+                case 'hostile': return 'Враждебное';
+                case 'neutral': return 'Нейтральное';
+                case 'friendly': return 'Дружественное';
+                case 'allied': return 'Союзное';
+                default: return 'Неизвестно';
+            }
+        }
+
+        // Функция для обновления общих шкал магии
+        function updateMagicBars(location) {
+            document.getElementById('primordial-value').textContent = location.void + '%';
+            document.querySelector('.primordial-magic').style.width = location.void + '%';
+            document.querySelector('.primordial-magic + .magic-bar-value').textContent = location.void + '%';
+            
+            document.getElementById('void-value').textContent = location.magic + '%';
+            document.querySelector('.void-energy').style.width = location.magic + '%';
+            document.querySelector('.void-energy + .magic-bar-value').textContent = location.magic + '%';
+        }
+
+        // Функция для получения читаемого имени типа
+        function getTypeName(type) {
+            switch(type) {
+                case 'altars': return 'Алтарь';
+                case 'bases': return 'База или форпост';
+                case 'locations': return 'Локация';
+                case 'legendary': return 'Легендарный объект';
+                default: return 'Неизвестно';
+            }
+        }
+
+        // Функция для получения статуса локации
+        function getStatus(type) {
+            switch(type) {
+                case 'altars': return 'Магический объект';
+                case 'bases': return 'Военный объект';
+                case 'locations': return 'Территория';
+                case 'legendary': return 'Важнейший объект';
+                default: return 'Неизвестно';
+            }
+        }
+
+        // СИСТЕМА ФРАКЦИЙ (без кругов территорий)
+        function updateFactionControl() {
+            const totalLocations = locations.length;
+            const controlStats = {};
+            
+            Object.keys(factions).forEach(faction => {
+                controlStats[faction] = locations.filter(loc => loc.faction === faction).length;
+                factions[faction].control = (controlStats[faction] / totalLocations * 100).toFixed(1);
+            });
+            
+            return controlStats;
+        }
+
+        function createFactionStatsPanel() {
+            const statsPanel = document.createElement('div');
+            statsPanel.className = 'faction-stats-panel';
+            statsPanel.innerHTML = `
+                <div class="control-title"><i class="faction-icon">⚔</i> Контроль территорий</div>
+                <div id="faction-stats-content"></div>
+            `;
+            
+            document.getElementById('faction-stats-panel').appendChild(statsPanel);
+            updateFactionStatsDisplay();
+        }
+
+        function updateFactionStatsDisplay() {
+            const stats = updateFactionControl();
+            const statsContent = document.getElementById('faction-stats-content');
+            
+            if (!statsContent) return;
+            
+            let html = '';
+            Object.keys(factions).forEach(factionKey => {
+                const faction = factions[factionKey];
+                html += `
+                    <div class="faction-stat-item">
+                        <div class="faction-color-indicator" style="background: ${faction.color}"></div>
+                        <div class="faction-info">
+                            <div class="faction-name">${faction.name}</div>
+                            <div class="faction-control">${faction.control}% контроля</div>
+                        </div>
+                        <div class="faction-count">${stats[factionKey]}</div>
+                    </div>
+                `;
+            });
+            
+            statsContent.innerHTML = html;
+        }
+
+        function initFactionSystem() {
+            createFactionStatsPanel();
+            
+            map.on('popupopen', function() {
+                setTimeout(updateFactionStatsDisplay, 100);
+            });
+        }
+
+        // Обработчики кнопок управления картой
+        document.getElementById('zoom-in').addEventListener('click', function() {
+            map.zoomIn();
+        });
+
+        document.getElementById('zoom-out').addEventListener('click', function() {
+            map.zoomOut();
+        });
+
+        document.getElementById('reset-view').addEventListener('click', function() {
+            map.setView([47.221293, 38.866378], 13);
+        });
+
+        // Обработчики кнопок фильтрации
+        document.querySelectorAll('[data-filter]').forEach(button => {
+            button.addEventListener('click', function() {
+                document.querySelectorAll('[data-filter]').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                
+                this.classList.add('active');
+                
+                const filter = this.getAttribute('data-filter');
+                
+                Object.values(markers).forEach(marker => {
+                    const location = locations.find(loc => 
+                        loc.coords[0] === marker.getLatLng().lat && 
+                        loc.coords[1] === marker.getLatLng().lng
+                    );
+                    
+                    if (filter === 'all' || location.type === filter) {
+                        map.addLayer(marker);
+                    } else {
+                        map.removeLayer(marker);
+                    }
+                });
+            });
+        });
+
+        // Обработчики кнопок действий
+        document.getElementById('use-spell').addEventListener('click', function() {
+            document.getElementById('spell-modal').style.display = 'flex';
+        });
+
+        document.getElementById('summon-faceless').addEventListener('click', function() {
+            document.getElementById('faceless-modal').style.display = 'flex';
+        });
+
+        document.getElementById('open-portal').addEventListener('click', function() {
+            document.getElementById('portal-modal').style.display = 'flex';
+        });
+
+        // Обработчики для страницы информации об Ордене
+        document.getElementById('show-order-info').addEventListener('click', function() {
+            document.getElementById('order-page').style.display = 'block';
+        });
+
+        document.getElementById('back-to-map').addEventListener('click', function() {
+            document.getElementById('order-page').style.display = 'none';
+        });
+
+        // Обработчик для бестиария
+        document.getElementById('show-bestiary').addEventListener('click', function() {
+            showBestiary();
+        });
+
+        // Обработчик для дипломатии
+        document.getElementById('show-diplomacy').addEventListener('click', function() {
+            showDiplomacy();
+        });
+
+        // Обработчики для модальных окон
+        document.getElementById('request-reinforcements').addEventListener('click', function() {
+            document.getElementById('reinforcements-modal').style.display = 'flex';
+        });
+
+        document.getElementById('close-reinforcements').addEventListener('click', function() {
+            document.getElementById('reinforcements-modal').style.display = 'none';
+        });
+
+        document.getElementById('view-achievements').addEventListener('click', function() {
+            document.getElementById('achievements-modal').style.display = 'flex';
+        });
+
+        document.getElementById('close-achievements').addEventListener('click', function() {
+            document.getElementById('achievements-modal').style.display = 'none';
+        });
+
+        document.getElementById('contact-order').addEventListener('click', function() {
+            const contactModal = document.getElementById('contact-modal');
+            const contactMessage = document.getElementById('contact-message');
+            
+            contactModal.style.display = 'flex';
+            
+            setTimeout(function() {
+                contactMessage.style.display = 'block';
+                
+                setTimeout(function() {
+                    contactModal.style.display = 'none';
+                    contactMessage.style.display = 'none';
+                }, 3000);
+            }, 10000);
+        });
+
+        // Обработчики для новых модальных окон
+        document.getElementById('close-spell').addEventListener('click', function() {
+            document.getElementById('spell-modal').style.display = 'none';
+        });
+
+        document.getElementById('close-faceless').addEventListener('click', function() {
+            document.getElementById('faceless-modal').style.display = 'none';
+        });
+
+        document.getElementById('close-portal').addEventListener('click', function() {
+            document.getElementById('portal-modal').style.display = 'none';
+        });
+
+        document.getElementById('close-bestiary').addEventListener('click', function() {
+            document.getElementById('bestiary-modal').style.display = 'none';
+        });
+
+        document.getElementById('close-diplomacy').addEventListener('click', function() {
+            document.getElementById('diplomacy-modal').style.display = 'none';
+        });
+
+        // Закрытие модальных окон при клике вне их содержимого
+        document.addEventListener('click', function(event) {
+            const reinforcementsModal = document.getElementById('reinforcements-modal');
+            const achievementsModal = document.getElementById('achievements-modal');
+            const spellModal = document.getElementById('spell-modal');
+            const facelessModal = document.getElementById('faceless-modal');
+            const portalModal = document.getElementById('portal-modal');
+            const bestiaryModal = document.getElementById('bestiary-modal');
+            const diplomacyModal = document.getElementById('diplomacy-modal');
+            
+            if (event.target === reinforcementsModal) {
+                reinforcementsModal.style.display = 'none';
+            }
+            
+            if (event.target === achievementsModal) {
+                achievementsModal.style.display = 'none';
+            }
+            
+            if (event.target === spellModal) {
+                spellModal.style.display = 'none';
+            }
+            
+            if (event.target === facelessModal) {
+                facelessModal.style.display = 'none';
+            }
+            
+            if (event.target === portalModal) {
+                portalModal.style.display = 'none';
+            }
+            
+            if (event.target === bestiaryModal) {
+                bestiaryModal.style.display = 'none';
+            }
+            
+            if (event.target === diplomacyModal) {
+                diplomacyModal.style.display = 'none';
+            }
+        });
+
+        // Запускаем систему фракций
+        setTimeout(initFactionSystem, 1000);
+    </script>
+</body>
+</html>
